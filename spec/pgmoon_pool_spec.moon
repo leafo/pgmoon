@@ -179,6 +179,40 @@ describe "pgmoon.pool", ->
       res = assert pool\simple_query "select 1 as num"
       assert.same { { num: 1 } }, res
 
+    describe "with a connection closed by a failed read", ->
+      local pg
+
+      before_each ->
+        pool\settimeout 60
+        assert.is_nil (pool\query "select pg_sleep(0.2)")
+        pg = pool.pool[1]
+        assert.true pg.closed
+
+      it "reconnects on the next query", ->
+        res = assert pool\query "select 1 as num"
+        assert.same { { num: 1 } }, res
+        assert.same 1, pool\pool_size!
+
+      it "stays closed when reconnecting fails", ->
+        pg._config.database = "nonexistent_db_xyz"
+
+        assert.is_nil (pool\query "select 1 as num")
+        assert.is_nil (pool\reserve!)
+        assert.true pg.closed
+        assert.falsy pg.busy
+        assert.falsy pg.reserved
+
+        pg._config.database = DB
+
+        reserved = assert pool\reserve!
+        assert.same { { num: 1 } }, reserved\query "select 1 as num"
+        assert pool\release reserved
+        assert.same 1, pool\pool_size!
+
+      it "uses a timeout set while closed", ->
+        pool\settimeout 1000
+        assert pool\query "select pg_sleep(0.2)"
+
     it "errors on wait_for_notification", ->
       assert.has_error (-> pool\wait_for_notification!), "can't use wait for notification with pool"
 
@@ -237,6 +271,21 @@ describe "pgmoon.pool", ->
       assert pool\release pg
       assert.falsy pg.reserved
       assert.same "I", pg.transaction_status
+
+    it "releases a connection closed during a transaction", ->
+      pg = assert pool\reserve!
+
+      assert pg\query "BEGIN"
+      pg\settimeout 60
+      assert.is_nil (pg\query "select pg_sleep(0.2)")
+      assert.true pg.closed
+
+      assert pool\release pg
+      assert.falsy pg.reserved
+
+      pool\settimeout 1000
+      assert.same { { num: 1 } }, pool\query "select 1 as num"
+      assert.same 1, pool\pool_size!
 
     it "auto-rollback on release when in error state (E state)", ->
       pg = assert pool\reserve!

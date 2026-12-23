@@ -293,6 +293,34 @@ do
         error("pgmoon: connection is busy")
       end
       self.busy = true
+      local reconnecting = self.closed
+      if reconnecting then
+        self.sock = socket.new(self.sock_type)
+        do
+          local timeout = self._timeout
+          if timeout then
+            self.sock:settimeout(unpack(timeout, 1, timeout.n))
+          end
+        end
+        self.transaction_status = nil
+      end
+      local success, err = self:open_connection()
+      self.busy = false
+      if reconnecting then
+        if success then
+          self.closed = nil
+        else
+          pcall(function()
+            return self.sock:close()
+          end)
+        end
+      end
+      if not (success) then
+        return nil, err
+      end
+      return true
+    end,
+    open_connection = function(self)
       local connect_opts
       local _exp_0 = self.sock_type
       if "nginx" == _exp_0 then
@@ -313,7 +341,6 @@ do
         ok, err = self.sock:connect(self.config.host, self.config.port, connect_opts)
       end
       if not (ok) then
-        self.busy = false
         return nil, err
       end
       if self.sock:getreusedtimes() == 0 then
@@ -321,34 +348,39 @@ do
           local success
           success, err = self:send_ssl_message()
           if not (success) then
-            self.busy = false
             return nil, err
           end
         end
         local success
         success, err = self:send_startup_message()
         if not (success) then
-          self.busy = false
           return nil, err
         end
         success, err = self:auth()
         if not (success) then
-          self.busy = false
           return nil, err
         end
         success, err = self:wait_until_ready()
         if not (success) then
-          self.busy = false
           return nil, err
         end
       end
-      self.busy = false
       return true
     end,
     settimeout = function(self, ...)
+      self._timeout = {
+        n = select("#", ...),
+        ...
+      }
+      if self.closed then
+        return 
+      end
       return self.sock:settimeout(...)
     end,
     disconnect = function(self)
+      if self.closed then
+        return nil, "closed"
+      end
       if self.busy then
         error("pgmoon: connection is busy")
       end
@@ -357,6 +389,9 @@ do
       return self:unbusy(self.sock:close())
     end,
     keepalive = function(self, ...)
+      if self.closed then
+        return nil, "closed"
+      end
       if self.busy then
         error("pgmoon: connection is busy")
       end
@@ -663,6 +698,9 @@ do
       if q:find(NULL) then
         return nil, "invalid null byte in query"
       end
+      if self.closed then
+        return nil, "closed"
+      end
       if self.busy then
         error("pgmoon: connection is busy")
       end
@@ -720,6 +758,9 @@ do
         end
       end
       insert(bind_data, self:encode_int(0, 2))
+      if self.closed then
+        return nil, "closed"
+      end
       if self.busy then
         error("pgmoon: connection is busy")
       end
@@ -768,6 +809,8 @@ do
       while true do
         local t, msg = self:receive_message()
         if not (t) then
+          self.sock:close()
+          self.closed = true
           return nil, msg
         end
         local _exp_0 = t
@@ -822,6 +865,9 @@ do
       return result, num_queries, notifications, notices
     end,
     wait_for_notification = function(self)
+      if self.closed then
+        return nil, "closed"
+      end
       if self.busy then
         error("pgmoon: connection is busy")
       end

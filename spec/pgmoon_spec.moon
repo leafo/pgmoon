@@ -179,6 +179,30 @@ describe "pgmoon with server", ->
 
         assert.true errors[err]
 
+      it "closes the connection when reading a query result fails", ->
+        timeout_pg = Postgres {
+          database: DB
+          user: USER
+          password: PASSWORD
+          host: HOST
+          port: PORT
+          :socket_type
+        }
+
+        assert timeout_pg\connect!
+        timeout_pg\settimeout 200
+
+        assert.is_nil (timeout_pg\query "select pg_sleep(0.5)")
+        assert.true timeout_pg.closed
+
+        assert.same {nil, "closed"}, {timeout_pg\query "select 1"}
+        assert.same {nil, "closed"}, {timeout_pg\query "select $1::text", "hello"}
+        assert.same {nil, "closed"}, {timeout_pg\disconnect!}
+
+        assert timeout_pg\connect!
+        assert.same {{answer: "again"}}, timeout_pg\query "select 'again' as answer"
+        timeout_pg\disconnect!
+
       it "keepalive()", ->
         if socket_type != "nginx"
           return pending "only available in nginx"

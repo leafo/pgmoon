@@ -15,6 +15,12 @@ do
       for _index_0 = 1, #_list_0 do
         local pg = _list_0[_index_0]
         if not (pg.busy or pg.reserved) then
+          if pg.closed then
+            local ok, err = pg:connect()
+            if not (ok) then
+              return nil, err
+            end
+          end
           return pg
         end
       end
@@ -133,6 +139,12 @@ do
       for _index_0 = 1, #_list_0 do
         local pg = _list_0[_index_0]
         if not (pg.busy or pg.reserved) then
+          if pg.closed then
+            local ok, err = pg:connect()
+            if not (ok) then
+              return nil, err
+            end
+          end
           pg.reserved = true
           return pg
         end
@@ -156,10 +168,18 @@ do
       if not (pg.reserved) then
         return nil, "connection not reserved"
       end
+      if pg.closed then
+        pg.reserved = false
+        return true
+      end
       if pg.transaction_status == "T" or pg.transaction_status == "E" then
-        local ok, err = pcall(function()
+        local ok, _, err = pcall(function()
           return pg:query("ROLLBACK")
         end)
+        if pg.closed then
+          pg.reserved = false
+          return nil, "rollback failed: " .. tostring(err)
+        end
         if not (ok and pg.transaction_status == "I") then
           pg:disconnect()
           for i, conn in ipairs(self.pool) do

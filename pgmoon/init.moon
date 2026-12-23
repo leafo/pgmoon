@@ -301,6 +301,28 @@ class Postgres
     error "pgmoon: connection is busy" if @busy
     @busy = true
 
+    reconnecting = @closed
+
+    if reconnecting
+      @sock = socket.new @sock_type
+      if timeout = @_timeout
+        @sock\settimeout unpack timeout, 1, timeout.n
+      @transaction_status = nil
+
+    success, err = @open_connection!
+    @busy = false
+
+    if reconnecting
+      if success
+        @closed = nil
+      else
+        pcall -> @sock\close!
+
+    return nil, err unless success
+    true
+
+  -- connects the socket and brings the connection to ready for query
+  open_connection: =>
     connect_opts = switch @sock_type
       when "nginx"
         {
@@ -317,45 +339,39 @@ class Postgres
         @sock\connect @config.socket_path
     else
       @sock\connect @config.host, @config.port, connect_opts
-    unless ok
-      @busy = false
-      return nil, err
+
+    return nil, err unless ok
 
     if @sock\getreusedtimes! == 0
       if @config.ssl
         success, err = @send_ssl_message!
-        unless success
-          @busy = false
-          return nil, err
+        return nil, err unless success
 
       success, err = @send_startup_message!
-      unless success
-        @busy = false
-        return nil, err
+      return nil, err unless success
 
       success, err = @auth!
-      unless success
-        @busy = false
-        return nil, err
+      return nil, err unless success
 
       success, err = @wait_until_ready!
-      unless success
-        @busy = false
-        return nil, err
+      return nil, err unless success
 
-    @busy = false
     true
 
   settimeout: (...) =>
+    @_timeout = { n: select("#", ...), ... }
+    return if @closed
     @sock\settimeout ...
 
   disconnect: =>
+    return nil, "closed" if @closed
     error "pgmoon: connection is busy" if @busy
     @busy = true
     @send_message MSG_TYPE_F.terminate, {}
     @unbusy @sock\close!
 
   keepalive: (...) =>
+    return nil, "closed" if @closed
     error "pgmoon: connection is busy" if @busy
     @busy = true
 
@@ -673,6 +689,7 @@ class Postgres
     if q\find NULL
       return nil, "invalid null byte in query"
 
+    return nil, "closed" if @closed
     error "pgmoon: connection is busy" if @busy
     @busy = true
 
@@ -733,6 +750,7 @@ class Postgres
 
     insert bind_data, @encode_int 0, 2 -- number of result format codes, 0 to default to all text
 
+    return nil, "closed" if @closed
     error "pgmoon: connection is busy" if @busy
     @busy = true
 
@@ -777,7 +795,13 @@ class Postgres
 
     while true
       t, msg = @receive_message!
-      return nil, msg unless t
+      unless t
+        -- the rest of the reply is still owed to this connection, so it must
+        -- not be used again or returned to a pool
+        @sock\close!
+        @closed = true
+        return nil, msg
+
       switch t
         when MSG_TYPE_B.data_row
           data_rows = {} unless data_rows
@@ -822,6 +846,7 @@ class Postgres
     result, num_queries, notifications, notices
 
   wait_for_notification: =>
+    return nil, "closed" if @closed
     error "pgmoon: connection is busy" if @busy
     @busy = true
 
