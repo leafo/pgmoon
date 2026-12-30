@@ -28,7 +28,7 @@ class PostgresArray
           when "number"
             tostring val
           when "string"
-            '"' .. val\gsub('"', [[\"]]) .. '"'
+            '"' .. val\gsub('[\\"]', '\\%0') .. '"'
           when "boolean"
             val and "t" or "f"
           when "table"
@@ -45,7 +45,7 @@ class PostgresArray
                 -- because of array syntax we can't trust the type here so we
                 -- must quote it. This may fail for sub-arrays of types not
                 -- accounted for in OIDs
-                '"' .. _value\gsub('"', [[\"]]) .. '"'
+                '"' .. _value\gsub('[\\"]', '\\%0') .. '"'
             else
               return nil, "table does not implement pgmoon_serialize, can't serialize"
 

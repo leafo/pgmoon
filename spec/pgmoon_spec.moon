@@ -780,6 +780,11 @@ describe "pgmoon with server", ->
             enc = encode_hstore t
             assert.same [['"foo"=>"bar''s"']], enc
 
+          it "escapes quotes and backslashes in keys and values", ->
+            assert.same [['"foo"=>"a\"b\\c"']], encode_hstore { foo: [[a"b\c]] }
+            assert.same [['"a\"b\\c"=>"foo"']], encode_hstore { 'a"b\\c': "foo" }
+            assert.same [['"foo"=>"x\", \"role\"=>\"admin"']], encode_hstore { foo: [[x", "role"=>"admin]] }
+
         describe "decoding", ->
           it "decodes hstore into a table", ->
             s = '"foo"=>"bar"'
@@ -826,6 +831,12 @@ describe "pgmoon with server", ->
             res = assert pg\query "SELECT * FROM hstore_test;"
 
             assert.same 'NULL', res[1].h.foo
+
+          it "round trips quotes and backslashes", ->
+            for str in *{ [[say "hi"]], [[C:\new\]], [[x", "role"=>"admin]], [[\"]] }
+              t = { foo: str, [str]: "foo" }
+              res = assert pg\query "select #{encode_hstore t}::hstore h"
+              assert.same t, res[1].h
 
           it "serializes multiple pairs", ->
             assert pg\query "INSERT INTO hstore_test (h) VALUES (#{encode_hstore {abc: '123', foo: 'bar'}});"
@@ -1002,6 +1013,13 @@ describe "pgmoon with server", ->
               "'"
               '"'
             }, res.val
+
+          it "serializes strings with backslashes", ->
+            assert.same {ARRAY_OIDS.string, [[{"a\\","\\\",b,\\\""}]]}, { serialize_value PostgresArray({ [[a\]], [[\",b,\"]] }) }
+
+            strings = { [[a\]], [[C:\new]], [[\\]], [[\",b,\"]] }
+            res = unpack assert pg\query "select $1 val", PostgresArray [s for s in *strings]
+            assert.same strings, res.val
 
           it "serializes boolean array", ->
             assert.same {ARRAY_OIDS.boolean, '{t}'}, { serialize_value PostgresArray({true}) }

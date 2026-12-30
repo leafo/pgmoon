@@ -47,7 +47,7 @@ do
           if "number" == _exp_0 then
             _accum_0[_len_0] = tostring(val)
           elseif "string" == _exp_0 then
-            _accum_0[_len_0] = '"' .. val:gsub('"', [[\"]]) .. '"'
+            _accum_0[_len_0] = '"' .. val:gsub('[\\"]', '\\%0') .. '"'
           elseif "boolean" == _exp_0 then
             _accum_0[_len_0] = val and "t" or "f"
           elseif "table" == _exp_0 then
@@ -64,7 +64,7 @@ do
               if is_array(_oid) then
                 _accum_0[_len_0] = _value
               else
-                _accum_0[_len_0] = '"' .. _value:gsub('"', [[\"]]) .. '"'
+                _accum_0[_len_0] = '"' .. _value:gsub('[\\"]', '\\%0') .. '"'
               end
             else
               return nil, "table does not implement pgmoon_serialize, can't serialize"
