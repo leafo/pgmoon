@@ -928,7 +928,7 @@ Homepage: <http://leafo.net>
 
 Note: Future changenotes will be published on GitHub releases page: https://github.com/leafo/pgmoon/releases
 
-* 1.19.0 — Add C module for parsing query results, with fallback to Lua when it's not available, deserializers now run column by column instead of row by row, close the connection when reading a query result fails, reconnect closed connections in `PostgresPool`, fix SNI hostname for SSL connections in OpenResty
+* 1.19.0 — Add C module for parsing query results, with fallback to Lua when it's not available, deserializers now run column by column instead of row by row, close the connection when reading a query result fails, reconnect closed connections in `PostgresPool`, fix SNI hostname for SSL connections in OpenResty, fix error when decoding nested arrays that contain `NULL`
 * 1.18.1 — 2026-12-30 - Security fix: escape backslashes and quotes in `encode_hstore` keys and values, and backslashes in `PostgresArray` query parameters
 * 1.18.0 — 2026-08-10 - Add `query_array` to return rows as arrays of values ordered by column position, optimize row parsing (about 10% faster), fix error handling for failed reads in `receive_message`
 * 1.17.0 — 2026-05-06 - Add `PostgresPool` connection pool with `reserve`/`release` for transactions, Unix socket support via `socket_path` (luaposix or ngx cosocket), track `transaction_status` and clean up dirty connections on keepalive, busy state tracking to prevent concurrent use of a connection

@@ -101,7 +101,7 @@ encode_array = do
 convert_values = (array, fn, pg) ->
   for idx, v in ipairs array
     if type(v) == "table"
-      convert_values v, fn
+      convert_values v, fn, pg
     else
       array[idx] = if v == "NULL"
         pg.NULL

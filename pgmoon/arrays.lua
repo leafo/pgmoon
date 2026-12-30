@@ -150,7 +150,7 @@ local convert_values
 convert_values = function(array, fn, pg)
   for idx, v in ipairs(array) do
     if type(v) == "table" then
-      convert_values(v, fn)
+      convert_values(v, fn, pg)
     else
       if v == "NULL" then
         array[idx] = pg.NULL
