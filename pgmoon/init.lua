@@ -8,7 +8,7 @@ do
 end
 local unpack = table.unpack or unpack
 local DEBUG = false
-local VERSION = "1.18.0"
+local VERSION = "1.18.1"
 local is_ip_address
 is_ip_address = function(host)
   if not (type(host) == "string") then
