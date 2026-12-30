@@ -784,6 +784,10 @@ describe "pgmoon with server", ->
             [[NOTICE: table "farts" does not exist, skipping]]
           }, notices
 
+      it "escapes negative numbers after a minus", ->
+        res = assert pg\query "select 5-#{pg\escape_literal -1} as a, 2 as b"
+        assert.same {{a: 6, b: 2}}, res
+
       describe "hstore", ->
         import encode_hstore, decode_hstore from require "pgmoon.hstore"
 
@@ -1255,6 +1259,7 @@ describe "pgmoon without server", ->
   escape_literal = {
     { 3434, "3434" }
     { 34.342, "34.342" }
+    { -5, " -5" }
     { "cat's soft fur", "'cat''s soft fur'" }
     { true, "TRUE" }
     { Postgres.NULL, "NULL" }

@@ -1243,7 +1243,12 @@ class Postgres
 
     switch type val
       when "number"
-        return tostring val
+        str = tostring val
+        -- the space prevents a preceding - from forming a -- comment
+        return if str\sub(1, 1) == "-"
+          " " .. str
+        else
+          str
       when "string"
         return "'#{(val\gsub "'", "''")}'"
       when "boolean"

@@ -1330,7 +1330,12 @@ do
       end
       local _exp_0 = type(val)
       if "number" == _exp_0 then
-        return tostring(val)
+        local str = tostring(val)
+        if str:sub(1, 1) == "-" then
+          return " " .. str
+        else
+          return str
+        end
       elseif "string" == _exp_0 then
         return "'" .. tostring((val:gsub("'", "''"))) .. "'"
       elseif "boolean" == _exp_0 then
