@@ -7,7 +7,7 @@ source = {
 
 description = {
   summary = "Postgres driver for OpenResty and Lua",
-  detailed = [[PostgreSQL driver written in pure Lua for use with OpenResty's cosocket API. Can also be used in regular Lua with LuaSocket and LuaCrypto.]],
+  detailed = [[PostgreSQL driver in pure Lua (with optional C performance module). Supports OpenResty's cosocket API, LuaSocket, and luaposix]],
   homepage = "https://github.com/leafo/pgmoon",
   maintainer = "Leaf Corcoran <leafot@gmail.com>",
   license = "MIT"
@@ -24,6 +24,7 @@ dependencies = {
   -- "luaossl"
   --
   -- "lua-resty-openssl",
+  -- "luaposix"
 }
 
 build = {
@@ -36,6 +37,7 @@ build = {
     ["pgmoon.crypto"] = "pgmoon/crypto.lua",
     ["pgmoon.hstore"] = "pgmoon/hstore.lua",
     ["pgmoon.json"] = "pgmoon/json.lua",
+    ["pgmoon.parser"] = "pgmoon/parser.c",
     ["pgmoon.pool"] = "pgmoon/pool.lua",
     ["pgmoon.socket"] = "pgmoon/socket.lua",
     ["pgmoon.util"] = "pgmoon/util.lua",

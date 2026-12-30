@@ -227,6 +227,7 @@ MODES = {
   {
     name: "legacy"
     patch: (pg) ->
+      pg.use_c_parser = false
       pg.parse_row_desc = legacy_parse_row_desc
       pg.parse_data_row = legacy_parse_data_row
   }

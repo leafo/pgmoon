@@ -1,7 +1,12 @@
 .PHONY: build test test_resty local show_types lint bench bench_luasocket
 
-build:
+LUA_CFLAGS ?= -I/usr/include/lua5.1
+
+build: pgmoon/parser.so
 	moonc pgmoon
+
+pgmoon/parser.so: pgmoon/parser.c
+	$(CC) -std=c99 -O2 -Wall -Wextra -fPIC -shared $(LUA_CFLAGS) -o $@ $<
 
 bench: build
 	moonc benchmark.moon
@@ -12,12 +17,12 @@ bench_luasocket: build
 	luajit benchmark.lua
 
 test: build
-	busted spec/pgmoon_spec.moon spec/pgmoon_pool_spec.moon spec/pgmoon_unix_spec.moon
+	busted spec/pgmoon_parser_spec.moon spec/pgmoon_spec.moon spec/pgmoon_pool_spec.moon spec/pgmoon_unix_spec.moon
 	sleep 1
 	busted spec/pgmoon_ssl_spec.moon
 
 test_resty: build
-	resty spec/resty_busted.lua spec/pgmoon_spec.moon spec/pgmoon_pool_spec.moon spec/pgmoon_unix_spec.moon
+	resty spec/resty_busted.lua spec/pgmoon_parser_spec.moon spec/pgmoon_spec.moon spec/pgmoon_pool_spec.moon spec/pgmoon_unix_spec.moon
 	sleep 1
 	resty spec/resty_busted.lua spec/pgmoon_ssl_spec.moon
 

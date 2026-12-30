@@ -2,7 +2,7 @@
 
 [![test](https://github.com/leafo/pgmoon/workflows/test/badge.svg)](https://github.com/leafo/pgmoon/actions)
 
-**pgmoon** is a PostgreSQL client library written in pure Lua (MoonScript).
+**pgmoon** is a PostgreSQL client library written in pure Lua (MoonScript) (with optional C module for performance).
 
 **pgmoon** was originally designed for use in [OpenResty][] to take advantage
 of the [cosocket
@@ -25,6 +25,9 @@ $ luarocks install pgmoon
 ```bash
 $ opm get leafo/pgmoon
 ```
+
+Note: OPM only distributes Lua files, so the C module for parsing query results
+is not included, and the Lua parser fallback is used.
 
 </details>
 

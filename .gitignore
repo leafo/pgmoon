@@ -2,3 +2,5 @@
 logs/
 nginx.conf.compiled
 pgdata
+*.so
+*.o

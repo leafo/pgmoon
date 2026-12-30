@@ -155,6 +155,13 @@ do
     end
   end
 end
+local parser
+do
+  local ok, mod = pcall(require, "pgmoon.parser")
+  if ok then
+    parser = mod
+  end
+end
 local decode_uint4
 decode_uint4 = function(str, offset)
   local a, b, c, d = str:byte(offset, offset + 3)
@@ -178,6 +185,7 @@ local Postgres
 do
   local _class_0
   local _base_0 = {
+    use_c_parser = true,
     convert_null = false,
     NULL = {
       "NULL"
@@ -893,22 +901,8 @@ do
       end
       if row_desc then
         if self._array_mode then
-          local fields = self:parse_row_desc(row_desc)
           data_rows = data_rows or { }
-          local num_rows = #data_rows
-          for i = 1, num_rows do
-            data_rows[i] = self:parse_data_row_array(data_rows[i], fields)
-          end
-          do
-            local _accum_0 = { }
-            local _len_0 = 1
-            for _index_0 = 1, #fields do
-              local field = fields[_index_0]
-              _accum_0[_len_0] = field[1]
-              _len_0 = _len_0 + 1
-            end
-            data_rows.fields = _accum_0
-          end
+          data_rows.fields = self:parse_rows(row_desc, data_rows, true)
           if affected_rows and command ~= "SELECT" then
             data_rows.affected_rows = affected_rows
           end
@@ -917,11 +911,7 @@ do
         if not (data_rows) then
           return { }
         end
-        local fields = self:parse_row_desc(row_desc)
-        local num_rows = #data_rows
-        for i = 1, num_rows do
-          data_rows[i] = self:parse_data_row(data_rows[i], fields)
-        end
+        self:parse_rows(row_desc, data_rows, false)
         if affected_rows and command ~= "SELECT" then
           data_rows.affected_rows = affected_rows
         end
@@ -933,6 +923,54 @@ do
         }
       else
         return true
+      end
+    end,
+    parse_rows = function(self, row_desc, data_rows, array_mode)
+      local null
+      if array_mode or self.convert_null then
+        null = self.NULL
+      end
+      if parser and self.use_c_parser then
+        local custom, field_names = parser.parse_result(row_desc, data_rows, self.PG_TYPES, null, array_mode)
+        if not (custom == false) then
+          if custom then
+            for i = 1, #custom, 2 do
+              local key, type_name = custom[i], custom[i + 1]
+              do
+                local fn = self.type_deserializers[type_name]
+                if fn then
+                  for _index_0 = 1, #data_rows do
+                    local row = data_rows[_index_0]
+                    local value = row[key]
+                    if type(value) == "string" then
+                      row[key] = fn(self, value, type_name)
+                    end
+                  end
+                end
+              end
+            end
+          end
+          return field_names
+        end
+      end
+      local fields = self:parse_row_desc(row_desc)
+      if array_mode then
+        for i = 1, #data_rows do
+          data_rows[i] = self:parse_data_row_array(data_rows[i], fields)
+        end
+        local _accum_0 = { }
+        local _len_0 = 1
+        for _index_0 = 1, #fields do
+          local field = fields[_index_0]
+          _accum_0[_len_0] = field[1]
+          _len_0 = _len_0 + 1
+        end
+        return _accum_0
+      else
+        for i = 1, #data_rows do
+          data_rows[i] = self:parse_data_row(data_rows[i], fields)
+        end
+        return nil
       end
     end,
     parse_error = function(self, err_msg)

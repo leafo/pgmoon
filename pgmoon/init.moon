@@ -144,6 +144,12 @@ table_new = do
   else
     -> {}
 
+-- the C parser may not be available, eg. installed from opm, pure lua
+-- environment
+parser = do
+  ok, mod = pcall require, "pgmoon.parser"
+  mod if ok
+
 -- decode big endian unsigned int32 at offset
 decode_uint4 = (str, offset) ->
   a, b, c, d = str\byte offset, offset + 3
@@ -163,6 +169,7 @@ decode_int2 = (str, offset) ->
   a*0x100 + b
 
 class Postgres
+  use_c_parser: true
   convert_null: false
   NULL: {"NULL"}
   :PG_TYPES
@@ -869,13 +876,8 @@ class Postgres
 
     if row_desc
       if @_array_mode
-        fields = @parse_row_desc row_desc
         data_rows or= {}
-        num_rows = #data_rows
-        for i=1,num_rows
-          data_rows[i] = @parse_data_row_array data_rows[i], fields
-
-        data_rows.fields = [field[1] for field in *fields]
+        data_rows.fields = @parse_rows row_desc, data_rows, true
 
         if affected_rows and command != "SELECT"
           data_rows.affected_rows = affected_rows
@@ -884,10 +886,7 @@ class Postgres
 
       return {} unless data_rows
 
-      fields = @parse_row_desc row_desc
-      num_rows = #data_rows
-      for i=1,num_rows
-        data_rows[i] = @parse_data_row data_rows[i], fields
+      @parse_rows row_desc, data_rows, false
 
       if affected_rows and command != "SELECT"
         data_rows.affected_rows = affected_rows
@@ -898,6 +897,40 @@ class Postgres
       { :affected_rows }
     else
       true
+
+  -- replaces each message in data_rows with the parsed row
+  -- returns the list of field names in array mode
+  parse_rows: (row_desc, data_rows, array_mode) =>
+    null = @NULL if array_mode or @convert_null
+
+    if parser and @use_c_parser
+      custom, field_names = parser.parse_result row_desc, data_rows, @PG_TYPES, null, array_mode
+
+      -- false when the result can only be parsed by the lua implementation
+      unless custom == false
+        if custom
+          for i=1,#custom,2
+            key, type_name = custom[i], custom[i + 1]
+            if fn = @type_deserializers[type_name]
+              for row in *data_rows
+                value = row[key]
+                if type(value) == "string"
+                  row[key] = fn @, value, type_name
+
+        return field_names
+
+    fields = @parse_row_desc row_desc
+
+    if array_mode
+      for i=1,#data_rows
+        data_rows[i] = @parse_data_row_array data_rows[i], fields
+
+      [field[1] for field in *fields]
+    else
+      for i=1,#data_rows
+        data_rows[i] = @parse_data_row data_rows[i], fields
+
+      nil
 
   parse_error: (err_msg) =>
     local severity, message, detail, position
