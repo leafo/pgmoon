@@ -23,6 +23,10 @@ getmetatable(PostgresHstore).__call = function(self, t)
 end
 local encode_hstore
 do
+  local quote
+  quote = function(v)
+    return '"' .. (v .. ''):gsub('[\\"]', '\\%0') .. '"'
+  end
   encode_hstore = function(tbl, escape_literal)
     if not (escape_literal) then
       local Postgres
@@ -35,7 +39,7 @@ do
     end
     local buffer = { }
     for k, v in pairs(tbl) do
-      table.insert(buffer, '"' .. k .. '"=>"' .. v .. '"')
+      table.insert(buffer, quote(k) .. "=>" .. quote(v))
     end
     return escape_literal(table.concat(buffer, ", "))
   end

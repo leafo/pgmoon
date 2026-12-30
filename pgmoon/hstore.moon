@@ -5,6 +5,8 @@ getmetatable(PostgresHstore).__call = (t) =>
   setmetatable t, @__base
 
 encode_hstore = do
+  quote = (v) -> '"' .. (v .. '')\gsub('[\\"]', '\\%0') .. '"'
+
   (tbl, escape_literal) ->
     unless escape_literal
       import Postgres from require "pgmoon"
@@ -15,7 +17,7 @@ encode_hstore = do
 
     buffer = {}
     for k, v in pairs(tbl)
-      table.insert buffer, '"' .. k .. '"=>"' .. v .. '"'
+      table.insert buffer, quote(k) .. "=>" .. quote(v)
 
     escape_literal table.concat buffer, ", "
 
