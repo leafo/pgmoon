@@ -152,7 +152,7 @@ convert_values = function(array, fn, pg)
     if type(v) == "table" then
       convert_values(v, fn, pg)
     else
-      if v == "NULL" then
+      if v == false then
         array[idx] = pg.NULL
       elseif fn then
         array[idx] = fn(v)
@@ -165,16 +165,17 @@ convert_values = function(array, fn, pg)
 end
 local decode_array
 do
-  local P, R, S, V, Ct, C, Cs
+  local P, R, S, V, Ct, C, Cs, Cc
   do
     local _obj_0 = require("lpeg")
-    P, R, S, V, Ct, C, Cs = _obj_0.P, _obj_0.R, _obj_0.S, _obj_0.V, _obj_0.Ct, _obj_0.C, _obj_0.Cs
+    P, R, S, V, Ct, C, Cs, Cc = _obj_0.P, _obj_0.R, _obj_0.S, _obj_0.V, _obj_0.Ct, _obj_0.C, _obj_0.Cs, _obj_0.Cc
   end
   local g = P({
     "array",
     array = Ct(V("open") * (V("value") * (P(",") * V("value")) ^ 0) ^ -1 * V("close")),
-    value = V("invalid_char") + V("string") + V("array") + V("literal"),
+    value = V("invalid_char") + V("string") + V("array") + V("null") + V("literal"),
     string = P('"') * Cs((P([[\\]]) / [[\]] + P([[\"]]) / [["]] + (P(1) - P('"'))) ^ 0) * P('"'),
+    null = P("NULL") * #S("},") * Cc(false),
     literal = C((P(1) - S("},")) ^ 1),
     invalid_char = S(" \t\r\n") / function()
       return error("got unexpected whitespace")

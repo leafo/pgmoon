@@ -951,6 +951,14 @@ describe "pgmoon with server", ->
             res = assert pg\query "select '#{literal}'::int[] as items"
             assert.same expected, res[1].items
 
+        it "decodes NULL string in arrays", ->
+          for {literal, expected} in *{
+            {[[{"NULL",NULL,"null",NULLS}]], {"NULL", pg.NULL, "null", "NULLS"}}
+            {[[{{"NULL",NULL},{NULL,"NULL"}}]], {{"NULL", pg.NULL}, {pg.NULL, "NULL"}}}
+          }
+            res = assert pg\query "select '#{literal}'::text[] as items"
+            assert.same expected, res[1].items
+
         it "decodes literal array", ->
           assert.same {"hello"}, decode_array "{hello}"
           assert.same {"hello", "world"}, decode_array "{hello,world}"

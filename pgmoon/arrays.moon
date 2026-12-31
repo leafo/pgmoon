@@ -103,7 +103,7 @@ convert_values = (array, fn, pg) ->
     if type(v) == "table"
       convert_values v, fn, pg
     else
-      array[idx] = if v == "NULL"
+      array[idx] = if v == false
         pg.NULL
       elseif fn
         fn v
@@ -112,18 +112,20 @@ convert_values = (array, fn, pg) ->
 
   array
 
--- TODO: this should handle null and booleans
 decode_array = do
-  import P, R, S, V, Ct, C, Cs from require "lpeg"
+  import P, R, S, V, Ct, C, Cs, Cc from require "lpeg"
   g = P {
     "array"
 
     array: Ct V"open" * (V"value" * (P"," * V"value")^0)^-1 * V"close"
-    value: V"invalid_char" + V"string" + V"array" + V"literal"
+    value: V"invalid_char" + V"string" + V"array" + V"null" + V"literal"
 
     string: P'"' * Cs(
       (P([[\\]]) / [[\]] + P([[\"]]) / [["]] + (P(1) - P'"'))^0
     ) * P'"'
+
+    -- only an unquoted NULL is null, "NULL" is a string
+    null: P"NULL" * #S"}," * Cc false
 
     literal: C (P(1) - S"},")^1
 
