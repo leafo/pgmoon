@@ -110,18 +110,23 @@ end
 local encode_array
 do
   local append_buffer
-  append_buffer = function(escape_literal, buffer, values)
+  append_buffer = function(escape_literal, buffer, values, null)
     for _index_0 = 1, #values do
       local item = values[_index_0]
-      if type(item) == "table" and not getmetatable(item) then
+      if item == null then
+        insert(buffer, "NULL")
+      elseif type(item) == "table" and not getmetatable(item) then
         insert(buffer, "[")
-        append_buffer(escape_literal, buffer, item)
-        buffer[#buffer] = "]"
-        insert(buffer, ",")
+        append_buffer(escape_literal, buffer, item, null)
+        if buffer[#buffer] == "," then
+          buffer[#buffer] = "]"
+        else
+          insert(buffer, "]")
+        end
       else
         insert(buffer, escape_literal(item))
-        insert(buffer, ",")
       end
+      insert(buffer, ",")
     end
     return buffer
   end
@@ -135,9 +140,10 @@ do
       end
       escape_literal = default_escape_literal
     end
+    local null = require("pgmoon").Postgres.NULL
     local buffer = append_buffer(escape_literal, {
       "ARRAY["
-    }, tbl)
+    }, tbl, null)
     if buffer[#buffer] == "," then
       buffer[#buffer] = "]"
     else

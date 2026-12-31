@@ -935,6 +935,11 @@ describe "pgmoon with server", ->
           assert.same "ARRAY[1,2,3]", encode_array {1,2,3}
           assert.same "ARRAY['hello','world']", encode_array {"hello", "world"}
           assert.same "ARRAY[[4,5],[6,7]]", encode_array {{4,5}, {6,7}}
+          assert.same "ARRAY[[]]", encode_array {{}}
+          assert.same "ARRAY['a',NULL]", encode_array {"a", Postgres.NULL}
+          assert.same "ARRAY[[NULL],[1]]", encode_array {{Postgres.NULL}, {1}}
+          -- escape_literal functions from other libraries don't know about pgmoon's NULL
+          assert.same "ARRAY[1,NULL]", encode_array {1, Postgres.NULL}, tostring
 
         it "decodes empty array value", ->
           assert.same {}, decode_array "{}"

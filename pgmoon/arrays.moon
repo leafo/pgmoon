@@ -65,17 +65,22 @@ default_escape_literal = nil
 import insert, concat from table
 
 encode_array = do
-  append_buffer = (escape_literal, buffer, values) ->
+  append_buffer = (escape_literal, buffer, values, null) ->
     for item in *values
+      if item == null
+        insert buffer, "NULL"
       -- plain array
-      if type(item) == "table" and not getmetatable(item)
+      elseif type(item) == "table" and not getmetatable(item)
         insert buffer, "["
-        append_buffer escape_literal, buffer, item
-        buffer[#buffer] = "]" -- strips trailing comma
-        insert buffer, ","
+        append_buffer escape_literal, buffer, item, null
+        if buffer[#buffer] == ","
+          buffer[#buffer] = "]"
+        else
+          insert buffer, "]"
       else
         insert buffer, escape_literal item
-        insert buffer, ","
+
+      insert buffer, ","
 
     buffer
 
@@ -89,7 +94,8 @@ encode_array = do
 
       escape_literal = default_escape_literal
 
-    buffer = append_buffer escape_literal, {"ARRAY["}, tbl
+    null = require("pgmoon").Postgres.NULL
+    buffer = append_buffer escape_literal, {"ARRAY["}, tbl, null
 
 
     if buffer[#buffer] == ","
