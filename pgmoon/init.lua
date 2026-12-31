@@ -979,7 +979,7 @@ do
       local offset = 1
       while offset <= #err_msg do
         local t = err_msg:sub(offset, offset)
-        local str = err_msg:match("[^%z]+", offset + 1)
+        local str = err_msg:match("[^%z]*", offset + 1)
         if not (str) then
           break
         end

@@ -940,7 +940,7 @@ class Postgres
     offset = 1
     while offset <= #err_msg
       t = err_msg\sub offset, offset
-      str = err_msg\match "[^%z]+", offset + 1
+      str = err_msg\match "[^%z]*", offset + 1
       break unless str
 
       offset += 2 + #str

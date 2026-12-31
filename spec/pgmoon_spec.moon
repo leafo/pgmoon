@@ -784,6 +784,15 @@ describe "pgmoon with server", ->
             [[NOTICE: table "farts" does not exist, skipping]]
           }, notices
 
+      it "parses errors with empty fields", ->
+        res, err = pg\query [[do $$ begin raise exception ''; end $$]]
+        assert.nil res
+        assert.same "ERROR: ", err
+
+        res, err = pg\query [[do $$ begin raise exception 'boom' using detail = '', hint = 'hey'; end $$]]
+        assert.nil res
+        assert.same "ERROR: boom\n", err
+
       it "escapes negative numbers after a minus", ->
         res = assert pg\query "select 5-#{pg\escape_literal -1} as a, 2 as b"
         assert.same {{a: 6, b: 2}}, res
