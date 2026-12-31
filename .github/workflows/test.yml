@@ -48,7 +48,8 @@ jobs:
         busted -o TAP
 
   test_resty:
-    runs-on: ubuntu-latest
+    # gh-actions-openresty installs libpcre3-dev, which Ubuntu 26.04 doesn't package
+    runs-on: ubuntu-24.04
 
     strategy:
       fail-fast: false

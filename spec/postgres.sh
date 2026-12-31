@@ -7,6 +7,7 @@ socket_dir="/tmp/pgmoon-test-socket"
 
 postgres_version=${DOCKER_POSTGRES_VERSION:-latest}
 startup_timeout=15
+removal_timeout=15
 
 function fail_with_logs {
   echo "$(tput setaf 1)ERROR: $1$(tput sgr0)" >&2
@@ -28,9 +29,23 @@ function makecerts {
   )
 }
 
+# docker stop can return before a --rm container has been removed, and its name
+# can't be reused until then
+function stop_container {
+  docker stop pgmoon-test > /dev/null 2>&1 || true
+
+  local start_time=$(date +%s)
+  while docker container inspect pgmoon-test > /dev/null 2>&1; do
+    if [ $(($(date +%s) - start_time)) -ge $removal_timeout ]; then
+      fail_with_logs "Timed out waiting for the pgmoon-test container to be removed"
+    fi
+    sleep 0.1
+  done
+}
+
 function start {
   # Stop any existing container first
-  docker stop pgmoon-test > /dev/null 2>&1 || true
+  stop_container
 
   INIT_SCRIPT=""
   VOLUME_MOUNT=""
@@ -95,7 +110,7 @@ function start {
 }
 
 function stop {
-  docker stop pgmoon-test > /dev/null 2>&1
+  stop_container
 }
 
 function start_legacy {
