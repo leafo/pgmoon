@@ -221,6 +221,12 @@ succeeded before the error occurred are returned after the error message.
 (Note: queries are atomic, they either succeed or fail. The partial result will
 only contain succeed queries, not partial data from the failed query)
 
+If the response can't be read from the socket, for example because of a
+timeout, pgmoon closes the connection, since the remainder of the response
+would otherwise be read as the result of the next query. A closed connection
+returns `nil, "closed"` from `query`, `disconnect`, and `keepalive` until
+`connect` is called again to open a new connection.
+
 <details>
 <summary>Additional return values: notifications and notices</summary>
 
@@ -477,6 +483,10 @@ dynamically be established and used, and then returned to the pool.
 Methods like `disconnect`, `settimeout`, `setkeepalive` operate on every
 connection currently in the pool.
 
+A connection that was closed because a query response couldn't be read stays in
+the pool, and is reconnected the next time the pool hands it out. The failed
+query is not retried.
+
 
 ### Configuration
 
@@ -673,6 +683,9 @@ pg:query("insert into some_table (some_arr_col) values(" .. encode_array(my_arra
 Arrays that are returned from queries have their metatable configured for the
 `PostgresArray` type (defined in `require("pgmoon.arrays")`).
 
+`NULL` values in an array are decoded as `postgres.NULL`, regardless of the
+`convert_null` setting, and `encode_array` encodes `postgres.NULL` as `NULL`.
+
 
 ### Extended protocol
 
@@ -775,6 +788,9 @@ local decode_hstore = require("pgmoon.hstore").decode_hstore
 local res = pg:query("select * from some_table")
 local hstore_tbl = decode_hstore(res[1].hstore_col)
 ```
+
+`NULL` values in an hstore are decoded as `postgres.NULL`, regardless of the
+`convert_null` setting, and `encode_hstore` encodes `postgres.NULL` as `NULL`.
 
 ## Custom type deserializer
 
@@ -928,7 +944,7 @@ Homepage: <http://leafo.net>
 
 Note: Future changenotes will be published on GitHub releases page: https://github.com/leafo/pgmoon/releases
 
-* 1.19.0 — Add C module for parsing query results, with fallback to Lua when it's not available, deserializers now run column by column instead of row by row, close the connection when reading a query result fails, reconnect closed connections in `PostgresPool`, fix SNI hostname for SSL connections in OpenResty, fix error when decoding nested arrays that contain `NULL`, fix the string `"NULL"` in arrays being decoded as `NULL`, add a leading space when escaping negative numbers so they can't form a `--` comment
+* 1.19.0 — 2026-12-31 - Add C module for parsing query results, with fallback to Lua when it's not available, deserializers now run column by column instead of row by row, close the connection when reading a query result fails, reconnect closed connections in `PostgresPool`, fix SNI hostname for SSL connections in OpenResty, fix error when decoding nested arrays that contain `NULL`, fix the string `"NULL"` in arrays being decoded as `NULL`, `NULL` values in hstore are decoded as `postgres.NULL` instead of the string `"NULL"`, add a leading space when escaping negative numbers so they can't form a `--` comment
 * 1.18.1 — 2026-12-30 - Security fix: escape backslashes and quotes in `encode_hstore` keys and values, and backslashes in `PostgresArray` query parameters
 * 1.18.0 — 2026-08-10 - Add `query_array` to return rows as arrays of values ordered by column position, optimize row parsing (about 10% faster), fix error handling for failed reads in `receive_message`
 * 1.17.0 — 2026-05-06 - Add `PostgresPool` connection pool with `reserve`/`release` for transactions, Unix socket support via `socket_path` (luaposix or ngx cosocket), track `transaction_status` and clean up dirty connections on keepalive, busy state tracking to prevent concurrent use of a connection
