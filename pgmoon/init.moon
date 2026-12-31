@@ -239,7 +239,7 @@ class Postgres
 
     hstore: (val, name) =>
       import decode_hstore from require "pgmoon.hstore"
-      decode_hstore val
+      decode_hstore val, nil, @
   }
 
   -- this is the legacy method name, old undocumented api that someone might be using

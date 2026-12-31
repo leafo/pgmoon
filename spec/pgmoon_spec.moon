@@ -869,6 +869,12 @@ describe "pgmoon with server", ->
 
             assert.same 'NULL', res[1].h.foo
 
+          it "round trips NULL", ->
+            t = { foo: pg.NULL, bar: "NULL" }
+            res = assert pg\query "select #{encode_hstore t}::hstore h"
+            assert.same "NULL", res[1].h.bar
+            assert.equal pg.NULL, res[1].h.foo
+
           it "round trips quotes and backslashes", ->
             for str in *{ [[say "hi"]], [[C:\new\]], [[x", "role"=>"admin]], [[\"]] }
               t = { foo: str, [str]: "foo" }

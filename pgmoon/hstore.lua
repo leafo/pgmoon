@@ -38,18 +38,19 @@ do
       escape_literal = default_escape_literal
     end
     local buffer = { }
+    local null = require("pgmoon").Postgres.NULL
     for k, v in pairs(tbl) do
-      table.insert(buffer, quote(k) .. "=>" .. quote(v))
+      table.insert(buffer, quote(k) .. "=>" .. (v == null and "NULL" or quote(v)))
     end
     return escape_literal(table.concat(buffer, ", "))
   end
 end
 local decode_hstore
 do
-  local P, R, S, V, Ct, C, Cs, Cg, Cf
+  local P, R, S, V, Ct, C, Cs, Cc, Cg, Cf
   do
     local _obj_0 = require("lpeg")
-    P, R, S, V, Ct, C, Cs, Cg, Cf = _obj_0.P, _obj_0.R, _obj_0.S, _obj_0.V, _obj_0.Ct, _obj_0.C, _obj_0.Cs, _obj_0.Cg, _obj_0.Cf
+    P, R, S, V, Ct, C, Cs, Cc, Cg, Cf = _obj_0.P, _obj_0.R, _obj_0.S, _obj_0.V, _obj_0.Ct, _obj_0.C, _obj_0.Cs, _obj_0.Cc, _obj_0.Cg, _obj_0.Cf
   end
   local g = P({
     "hstore",
@@ -57,14 +58,20 @@ do
     pair = Cg(V("value") * "=>" * (V("value") + V("null"))),
     value = V("invalid_char") + V("string"),
     string = P('"') * Cs((P([[\\]]) / [[\]] + P([[\"]]) / [["]] + (P(1) - P('"'))) ^ 0) * P('"'),
-    null = C('NULL'),
+    null = P("NULL") * Cc(false),
     invalid_char = S(" \t\r\n") / function()
       return error("got unexpected whitespace")
     end,
     delim = P(", ")
   })
-  decode_hstore = function(str, convert_fn)
+  decode_hstore = function(str, convert_fn, pg)
     local out = (assert(g:match(str), "failed to parse postgresql hstore"))
+    local null = (pg or require("pgmoon").Postgres).NULL
+    for k, v in pairs(out) do
+      if v == false then
+        out[k] = null
+      end
+    end
     setmetatable(out, PostgresHstore.__base)
     return out
   end

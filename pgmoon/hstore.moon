@@ -16,13 +16,14 @@ encode_hstore = do
       escape_literal = default_escape_literal
 
     buffer = {}
+    null = require("pgmoon").Postgres.NULL
     for k, v in pairs(tbl)
-      table.insert buffer, quote(k) .. "=>" .. quote(v)
+      table.insert buffer, quote(k) .. "=>" .. (v == null and "NULL" or quote(v))
 
     escape_literal table.concat buffer, ", "
 
 decode_hstore = do
-  import P, R, S, V, Ct, C, Cs, Cg, Cf from require "lpeg"
+  import P, R, S, V, Ct, C, Cs, Cc, Cg, Cf from require "lpeg"
   g = P {
     "hstore"
 
@@ -34,15 +35,20 @@ decode_hstore = do
       (P([[\\]]) / [[\]] + P([[\"]]) / [["]] + (P(1) - P'"'))^0
     ) * P'"'
 
-    null: C'NULL'
+    null: P"NULL" * Cc false
 
     invalid_char: S" \t\r\n" / -> error "got unexpected whitespace"
 
     delim: P", "
   }
 
-  (str, convert_fn) ->
+  (str, convert_fn, pg) ->
     out = (assert g\match(str), "failed to parse postgresql hstore")
+    null = (pg or require("pgmoon").Postgres).NULL
+
+    for k, v in pairs out
+      out[k] = null if v == false
+
     setmetatable out, PostgresHstore.__base
 
     out

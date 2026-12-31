@@ -260,7 +260,7 @@ do
       hstore = function(self, val, name)
         local decode_hstore
         decode_hstore = require("pgmoon.hstore").decode_hstore
-        return decode_hstore(val)
+        return decode_hstore(val, nil, self)
       end
     },
     set_type_oid = function(self, a, b)
