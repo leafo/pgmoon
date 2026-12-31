@@ -1,6 +1,7 @@
 #include <lua.h>
 #include <lauxlib.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if LUA_VERSION_NUM >= 502
@@ -15,6 +16,9 @@ enum { KIND_STRING, KIND_NUMBER, KIND_BOOLEAN, KIND_CUSTOM };
 
 /* object id, attribute number, type oid, type size, type modifier, format */
 #define FIELD_DESC_SIZE 18
+
+/* longer decimal numbers are converted by Lua */
+#define MAX_DECIMAL_LEN 63
 
 /* parse_result arguments and the custom column list */
 enum { ARG_ROW_DESC = 1, ARG_ROWS, ARG_PG_TYPES, ARG_NULL, ARG_ARRAY_MODE,
@@ -64,6 +68,55 @@ static void push_number(lua_State *L, const char *str, size_t len) {
       lua_pushnumber(L, (lua_Number)value);
       return;
 #endif
+    }
+  }
+
+  /*
+   * Decimal text is converted with strtod, which avoids creating a Lua string
+   * for it. Anything strtod doesn't consume entirely is left to Lua, including
+   * when the locale has a different decimal point. So are exponents of more
+   * than 3 digits, which LuaJIT can reject.
+   */
+  if (len > 0 && len <= MAX_DECIMAL_LEN && sizeof(lua_Number) == sizeof(double)) {
+    int decimal = 1;
+    int has_fraction = 0;
+    size_t exponent_start = len;
+
+    for (i = 0; i < len; i++) {
+      char c = str[i];
+      if (c == 'e' || c == 'E') {
+        has_fraction = 1;
+        exponent_start = i;
+      } else if (c == '.') {
+        has_fraction = 1;
+      } else if (!((c >= '0' && c <= '9') || c == '-' || c == '+')) {
+        decimal = 0;
+        break;
+      }
+    }
+
+    /* the exponent's length includes the e and a sign */
+    if (len - exponent_start > 5) decimal = 0;
+
+#if LUA_VERSION_NUM >= 503
+    /* text without a fraction or exponent can be an integer */
+    if (!has_fraction) decimal = 0;
+#else
+    (void)has_fraction;
+#endif
+
+    if (decimal) {
+      char buffer[MAX_DECIMAL_LEN + 1];
+      char *number_end;
+
+      memcpy(buffer, str, len);
+      buffer[len] = 0;
+
+      double number = strtod(buffer, &number_end);
+      if (number_end == buffer + len) {
+        lua_pushnumber(L, (lua_Number)number);
+        return;
+      }
     }
   }
 
