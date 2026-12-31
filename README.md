@@ -650,7 +650,8 @@ By default, when installed with LuaRocks, pgmoon builds a C module,
 `pgmoon.parser`, that parses query results faster than the pure Lua
 implementation.
 
-It's about 1.5 to 2x faster at parsing rows, but in practice you may only see
+Under LuaJIT it's up to about 2x faster at parsing rows, depending on the column
+types, and the difference is larger on PUC Lua. In practice you may only see
 improvements with queries that produce a large number of rows, since parse time
 is typically insignificant compared to the rest of the query's time.
 
