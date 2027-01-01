@@ -793,6 +793,16 @@ describe "pgmoon with server", ->
         assert.nil res
         assert.same "ERROR: boom\n", err
 
+      it "sends whole numbers without losing precision", ->
+        import PostgresArray from require "pgmoon.arrays"
+        for str in *{"1234567890123456", "-1234567890123456", "9007199254740992", "1152921504606846976"}
+          num = tonumber str
+          res = assert pg\query "select
+            #{pg\escape_literal num} = '#{str}'::numeric as literal,
+            $1 = '#{str}'::numeric as param,
+            $2::numeric[] = array['#{str}']::numeric[] as array", num, PostgresArray { num }
+          assert.same {{literal: true, param: true, array: true}}, res
+
       it "escapes negative numbers after a minus", ->
         res = assert pg\query "select 5-#{pg\escape_literal -1} as a, 2 as b"
         assert.same {{a: 6, b: 2}}, res
@@ -1288,6 +1298,8 @@ describe "pgmoon without server", ->
     { 3434, "3434" }
     { 34.342, "34.342" }
     { -5, " -5" }
+    { 1234567890123456, "1234567890123456" }
+    { 0.1 + 0.2, tostring 0.1 + 0.2 }
     { "cat's soft fur", "'cat''s soft fur'" }
     { true, "TRUE" }
     { Postgres.NULL, "NULL" }

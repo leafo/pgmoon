@@ -2,6 +2,7 @@ socket = require "pgmoon.socket"
 import insert from table
 
 import rshift, lshift, band, bxor from require "pgmoon.bit"
+import encode_number from require "pgmoon.util"
 
 unpack = table.unpack or unpack
 
@@ -196,7 +197,7 @@ class Postgres
 
     -- converts all numbers to numeric
     number: (v) =>
-      1700, tostring v
+      1700, encode_number v
 
     table: (v) =>
       if v_mt = getmetatable(v)
@@ -1243,7 +1244,7 @@ class Postgres
 
     switch type val
       when "number"
-        str = tostring val
+        str = encode_number val
         -- the space prevents a preceding - from forming a -- comment
         return if str\sub(1, 1) == "-"
           " " .. str

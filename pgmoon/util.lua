@@ -20,6 +20,15 @@ do
     return table.concat(buffer)
   end
 end
+local encode_number
+encode_number = function(v)
+  local str = tostring(v)
+  if v % 1 == 0 and tonumber(str) ~= v then
+    return string.format("%.0f", v)
+  else
+    return str
+  end
+end
 local encode_base64, decode_base64
 if ngx then
   do
@@ -27,20 +36,16 @@ if ngx then
     encode_base64, decode_base64 = _obj_0.encode_base64, _obj_0.decode_base64
   end
 else
-  local b64, unb64
-  do
-    local _obj_0 = require("mime")
-    b64, unb64 = _obj_0.b64, _obj_0.unb64
-  end
   encode_base64 = function(...)
-    return (b64(...))
+    return (require("mime").b64(...))
   end
   decode_base64 = function(...)
-    return (unb64(...))
+    return (require("mime").unb64(...))
   end
 end
 return {
   flatten = flatten,
+  encode_number = encode_number,
   encode_base64 = encode_base64,
   decode_base64 = decode_base64
 }

@@ -1,3 +1,4 @@
+import encode_number from require "pgmoon.util"
 
 OIDS = {
   boolean: 1000
@@ -26,7 +27,7 @@ class PostgresArray
       else
         switch type(val)
           when "number"
-            tostring val
+            encode_number val
           when "string"
             '"' .. val\gsub('[\\"]', '\\%0') .. '"'
           when "boolean"

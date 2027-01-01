@@ -6,6 +6,8 @@ do
   local _obj_0 = require("pgmoon.bit")
   rshift, lshift, band, bxor = _obj_0.rshift, _obj_0.lshift, _obj_0.band, _obj_0.bxor
 end
+local encode_number
+encode_number = require("pgmoon.util").encode_number
 local unpack = table.unpack or unpack
 local DEBUG = false
 local VERSION = "1.19.0"
@@ -207,7 +209,7 @@ do
         return 16, v and "t" or "f"
       end,
       number = function(self, v)
-        return 1700, tostring(v)
+        return 1700, encode_number(v)
       end,
       table = function(self, v)
         do
@@ -1330,7 +1332,7 @@ do
       end
       local _exp_0 = type(val)
       if "number" == _exp_0 then
-        local str = tostring(val)
+        local str = encode_number(val)
         if str:sub(1, 1) == "-" then
           return " " .. str
         else

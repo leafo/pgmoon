@@ -1,3 +1,5 @@
+local encode_number
+encode_number = require("pgmoon.util").encode_number
 local OIDS = {
   boolean = 1000,
   number = 1231,
@@ -45,7 +47,7 @@ do
         else
           local _exp_0 = type(val)
           if "number" == _exp_0 then
-            _accum_0[_len_0] = tostring(val)
+            _accum_0[_len_0] = encode_number(val)
           elseif "string" == _exp_0 then
             _accum_0[_len_0] = '"' .. val:gsub('[\\"]', '\\%0') .. '"'
           elseif "boolean" == _exp_0 then
